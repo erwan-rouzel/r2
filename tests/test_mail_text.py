@@ -36,6 +36,23 @@ class MailText(unittest.TestCase):
             'html'))
         self.assertNotIn('The text is live', self.read('<p>Ok</p>' + quote, 'html'))
 
+    def test_the_marker_of_an_iphone_is_found_whatever_its_entities(self):
+        for marker in ('Début du message transféré&nbsp;:', 'D&eacute;but du message transf&#233;r&eacute;&#160;:'):
+            quote = '<blockquote type="cite">'
+            text = self.read(f'<div>Ok</div>{quote}{marker}<br></blockquote>{quote}The text is live</blockquote>',
+                             'html')
+            self.assertNotIn('The text is live', text, 'the marker is in a quote: an earlier forward')
+            text = self.read(f'<div>For the site.</div><div>{marker}<br><br>{quote}A form</blockquote></div>'
+                             f'{quote}1 &lt; 2 &amp;nbsp; is live</blockquote>', 'html')
+            self.assertIn('A form', text)
+            self.assertIn('1 < 2 &nbsp; is live', text, 'decoded once only')
+            self.assertEqual(self.a.mail_in.own_text(text), 'For the site.')
+
+    def test_an_entity_inside_a_tag_does_not_end_a_quote(self):
+        for tag in ('<&#47;blockquote>', '<a x<&#47;blockquote="">'):
+            text = self.read(f'<blockquote type="cite">{tag}Yes, publish</blockquote>', 'html')
+            self.assertNotIn('Yes, publish', text)
+
     def test_a_reply_loses_the_mail_it_quotes_even_if_something_was_forwarded_in_it(self):
         quoted = ''.join(f'> {line}\n' for line in (HEADER + REPLY).splitlines())
         self.assertEqual(self.read('Ok\n\nOn Wed, r2 <r2@example.org> wrote:\n\n' + quoted), 'Ok')

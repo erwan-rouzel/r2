@@ -165,8 +165,18 @@ def without_quotes(s):
     return ''.join(out) + s[last:], None
 
 
+def readable_entities(s):
+    """HTML whose entities are decoded, save those that would write markup (<, >, &) and those inside a tag: decoded,
+    <&#47;blockquote> would end a quote. Mail on an iPhone writes "transféré&nbsp;:", which hides from FORWARDED_HTML
+    where the forwarded message begins."""
+    def decoded(m):
+        char = html.unescape(m[0])
+        return m[0] if m[0][0] == '<' or set(char) & set('<>&') else char
+    return re.sub(r'<[^>]*>|&#?\w+;', decoded, s)
+
+
 def html_to_text(s):
-    s = re.sub(r'(?is)<(script|style).*?</\1>', '', s)
+    s = readable_entities(re.sub(r'(?is)<(script|style).*?</\1>', '', s))
     s = re.sub(r'(?i)<br\s*/?>|</p>|</div>|</li>', '\n', s)
     marker = FORWARDED_HTML.search(s)            # below it, a quote is part of what is forwarded
     head, unended = without_quotes(s[:marker.end(1)] if marker else s)
