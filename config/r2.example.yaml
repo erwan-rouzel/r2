@@ -1,0 +1,123 @@
+# r2 configuration — read by the scripts, never by the model. Design: ARCHITECTURE.md
+# Copy to config/r2.yaml and adapt. Both programs check it at start and name what is missing.
+
+mailbox:
+  address: assistant@example.org
+  imap_host: imap.example.org
+  smtp_host: smtp.example.org
+  password_file: /home/r2/.r2/mailbox-password
+  message_id_domain: r2.example.org    # right-hand side of the Message-IDs r2 gives to its mails
+  display_name:
+    en: "r2 · Sam's assistant"
+    fr: "r2 · assistant de Sam"
+
+assistant:
+  name: r2
+  owner: Sam                           # how the assistant names the admin in its mails
+  owner_full_name: Sam Martin
+  default_language: en                 # language of a thread until the correspondent's is known
+
+admin: sam@example.org                 # Bcc of every mail sent to someone else; receives the alerts
+
+claude:
+  # "api_key": Claude API key. "subscription": token from `claude setup-token`, for the personal use of one's
+  # own plan. Check Anthropic's terms for your use; an API key is the conservative choice.
+  # The credential stays in the relay container (agent/relay.py): work containers never see it.
+  auth: api_key
+  credential_file: /home/r2/.r2/claude-credential
+  image: r2-agent:1
+  model: opus                          # site sessions, front, judge; without it, Claude Code chooses (docs/adr/0035)
+  max_turns: 60
+  timeout_seconds: 1800
+
+limits:
+  requests_per_hour: 10                # per sender
+  max_attachment_mb: 20
+  container_memory: 4g                 # memory limit of each work container
+  thread_expiry_days: 14               # a silent thread releases the preprod (its work is kept in git)
+  raw_retention_days: 365              # finished threads: raw mails and attachments are deleted after
+  rejected_retention_days: 30          # mails from unauthenticated senders
+  rounds_per_turn: 5                   # model decisions per turn (a refused action is explained to it)
+  event_turns: 3                       # model turns per thread without a new mail from a person
+  parallel_sessions: 2                 # Claude sessions at work at the same time; a further request waits
+
+research:                              # web research (docs/adr/0007); remove the section to turn it off
+  roles: [admin]                       # who may ask for one
+  image: r2-research:1                 # image/Dockerfile.research
+  apis:                                # web APIs whose key the gateway holds; Claude learns each from agent/skills/<api>
+    serpapi:
+      upstream: https://serpapi.com
+      paths: [/search.json]            # read-only paths: the key can do nothing else (not account.json)
+      key_file: /home/r2/.r2/serpapi-key
+      key_in: query:api_key            # or header:<Name>, with key_prefix (such as "Bearer ") if needed
+      daily_calls: 150                 # the plan's monthly searches / 30, shared with any other use of the key
+    liteapi:                           # hotel list, live rates and reviews (free account); booking is on another host
+      upstream: https://api.liteapi.travel
+      paths: [/v3.0/hotels/rates, /v3.0/hotels/min-rates, /v3.0/data/hotels, /v3.0/data/hotel,
+              /v3.0/data/reviews]       # not /data/places: charged per call
+      methods: [GET, POST]             # rates are searched by POST; nothing here books (book.liteapi.travel)
+      key_file: /home/r2/.r2/liteapi-key
+      key_in: header:X-API-Key
+      daily_calls: 500
+  skills: [transit, weather, places, money]   # free sources without key: agent/skills/<name>/SKILL.md
+  watches:                             # watches proposed by Claude, started by the person's reply, run by code
+    min_minutes: 30                    # shortest interval between two checks
+    max_days: 90                       # end date at most this far
+    max_active: 10                     # active watches per person
+  connectors:                          # official connectors of sites (remote MCP, no account), through the gateway
+    trivago: https://mcp.trivago.com/mcp         # hotels: prices of several sellers for given dates
+    skiplagged: https://mcp.skiplagged.com/mcp   # flights, hotels, cars
+  model: opus                          # without it: claude.model
+  max_turns: 400
+  timeout_seconds: 7200                # safety stop for a stuck run, not a budget
+  deny_networks: []                    # refused by the gateway on top of private addresses and the server's own
+
+senders:                               # who may write to r2: mail addresses, not Unix accounts
+  sam@example.org:
+    role: admin                        # every site; the only one whose "ok" publishes a code change
+    name: Sam                          # shown in commit messages (never the address)
+    sites: "*"
+  alex@example.net:
+    role: owner                        # their sites only
+    name: Alex
+    sites: [garden-club]
+
+# Content: what owners change freely. Everything else in a site repository is "code": it runs at build time or is
+# read by coding agents on the server. A code change is shown with its diff in the preview mail, and only the
+# admin's "ok" publishes it (checked again by r2-promote).
+content_paths: [content/, static/, assets/, layouts/, data/, i18n/]
+
+sites:                                 # closed list: what "*" means
+  garden-club:
+    repo: /var/www/garden-club         # production: a git repository owned by the site owner
+    branch: main
+    production: https://www.garden-club.example
+    # Optional: what the site is about, shown to r2's front, which picks the site of a new thread when the sender
+    # has several (a mail does not always name the site).
+    description: "Garden club of the town: events, membership, plant fair"
+    preview: https://preview.garden-club.example
+    preview_key_file: /home/r2/.r2/preview-key-garden-club
+    # Run in the repository, in a container without network. The production build cannot write the repository
+    # (docs/adr/0026, 0027): it writes the pages in the empty folder named by R2_OUTPUT, and r2-promote puts them in
+    # the place of output_dir once they are checked. Git must ignore the folders next to output_dir where this happens
+    # (.public-new/, .public-old/ for public). R2_OUTPUT is not set for the preprod, which builds output_dir itself.
+    build: [sh, -c, 'hugo --minify --cleanDestinationDir --noBuildLock --destination "${R2_OUTPUT:-public}" "$@"', build]
+    preview_build_args: ["--baseURL", "{preview}/"]   # added for the preprod build
+    output_dir: public                 # what the web server serves
+    build_env: {HUGO_ENVIRONMENT: production}
+    # Optional settings:
+    shared_paths: []                   # untracked paths of production mounted read-only in the preprod (tools)
+    read_only_mounts: []               # other directories the build reads
+    host_executed: [deploy/]           # files run on the host: r2 can never change them
+    post_publish: []                   # host commands after a successful production build, e.g.
+                                       #   - [python3, -I, deploy/ping-search-engines.py, public]
+                                       # the program must be listed in host_executed, with its whole folder unless
+                                       # it is run by python3 -I (docs/adr/0029)
+    generated_paths: []                # files rewritten on the server and left uncommitted
+    build_scratch: []                  # what a production build keeps for the next one, held outside the repository: a
+                                       # folder, named with a final "/" (site/resources/), or a file that exists, is
+                                       # ignored by git and is written in place (site/data/made.json)
+    build_lock: ""                     # a file of the repository, ignored by git, that a build run by hand locks
+                                       # (flock): r2-promote holds it while it builds
+    # output_dir, build_scratch and build_lock: none in a folder of the root that the host runs, none inside another.
+    rebuild_after: []                  # other sites (names) to rebuild after this one

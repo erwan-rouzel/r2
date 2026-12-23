@@ -1,0 +1,16 @@
+# Research container of r2: Claude Code, a browser (Chromium driven through Playwright MCP) and shell tools.
+# Same pinned base as Dockerfile.agent. Runs as the unprivileged user "node" (uid 1000): Chrome keeps its own
+# sandbox only when it is not root, with the seccomp profile agent/seccomp-chrome.json. Never --no-sandbox.
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+ARG CLAUDE_CODE_VERSION=2.1.354
+ARG PLAYWRIGHT_MCP_VERSION=0.0.88
+RUN apt-get update -qq && apt-get dist-upgrade -y \
+ && apt-get install -y --no-install-recommends python3 curl ca-certificates chromium fonts-liberation \
+      fonts-dejavu-core poppler-utils \
+ && rm -rf /var/lib/apt/lists/* \
+ && npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} @playwright/mcp@${PLAYWRIGHT_MCP_VERSION} \
+ && npm cache clean --force
+# The browser tool is installed in the image: nothing is fetched from a registry when a research starts.
+ENV DISABLE_AUTOUPDATER=1 DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+USER node
+WORKDIR /home/node

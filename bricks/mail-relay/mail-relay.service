@@ -1,0 +1,44 @@
+# mail-relay: contact forms of the static sites -> SMTP of each site. Installed by install.sh.
+[Unit]
+Description=mail-relay (contact forms of the static sites)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/mail-relay/mail_relay.py
+Environment=MAIL_RELAY_CONFIG=%d/config.toml MAIL_RELAY_SECRET_PREFIX=secrets_
+LoadCredential=config.toml:/etc/mail-relay/config.toml
+LoadCredential=secrets:/etc/mail-relay/secrets
+Restart=on-failure
+RestartSec=5
+# Sandbox: throwaway user, read-only system, no access to /home, no privileges.
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+MemoryMax=128M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

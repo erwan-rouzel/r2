@@ -1,0 +1,99 @@
+/* mail-relay client styles (reusable as is). Load on the form page: <link rel="stylesheet" href="mail-relay.css">.
+   Theme through custom properties; defaults fall back to common site variables:
+   --mr-accent (--brand), --mr-ok (green), --mr-error, --mr-surface (--surface), --mr-line (--line), --mr-muted.
+   A site with a dark theme overrides --mr-ok / --mr-error there. */
+.mr-scope, [data-mail-relay] {
+  --mr-accent: var(--brand, #ad3f16);
+  --mr-ok: #1f8f4e;
+  --mr-ok-soft: color-mix(in srgb, var(--mr-ok) 12%, transparent);
+  --mr-error: #b3261e;
+  --mr-surface: var(--surface, #fff);
+  --mr-line: var(--line-strong, var(--line, rgba(0, 0, 0, .18)));
+  --mr-muted: var(--muted, #6b6475);
+}
+
+/* --- "I am not a robot" --- */
+.mr-check {
+  display: inline-flex; align-items: center; gap: 14px; position: relative;
+  min-width: min(100%, 320px); padding: 12px 16px 12px 14px; margin: 0 0 1.1rem;
+  background: var(--mr-surface); border: 1.5px solid var(--mr-line); border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .05); cursor: pointer; user-select: none;
+  transition: border-color .25s, background-color .25s, box-shadow .25s;
+}
+.mr-check:hover { border-color: var(--mr-accent); }
+.mr-check:has(.mr-input:focus-visible) { outline: 2px solid var(--mr-accent); outline-offset: 2px; }
+.mr-input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.mr-box {
+  flex: none; position: relative; width: 28px; height: 28px; border-radius: 7px;
+  border: 2px solid var(--mr-line); background: var(--mr-surface);
+  transition: border-color .25s, background-color .25s, transform .25s;
+}
+.mr-check:hover .mr-box { border-color: var(--mr-accent); }
+.mr-text { display: grid; gap: 1px; line-height: 1.25; }
+.mr-label { font-weight: 600; font-size: 1rem; }
+.mr-note { font-size: .78rem; color: var(--mr-muted); font-weight: 400; }
+.mr-state { margin-left: auto; padding-left: 6px; font-size: .85rem; font-weight: 600; white-space: nowrap; }
+
+/* spinner (verifying) and tick (verified), drawn inside the box */
+.mr-spinner {
+  position: absolute; inset: 3px; border-radius: 50%; opacity: 0;
+  border: 2.5px solid color-mix(in srgb, var(--mr-accent) 25%, transparent); border-top-color: var(--mr-accent);
+}
+.mr-tick { position: absolute; inset: 2px; width: 20px; height: 20px; opacity: 0; }
+.mr-tick path { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+                stroke-dasharray: 24; stroke-dashoffset: 24; }
+
+.mr-check[data-state="verifying"] { cursor: progress; }
+.mr-check[data-state="verifying"] .mr-box { border-color: transparent; }
+.mr-check[data-state="verifying"] .mr-spinner { opacity: 1; animation: mr-spin .7s linear infinite; }
+.mr-check[data-state="verifying"] .mr-state { color: var(--mr-muted); }
+
+.mr-check[data-state="verified"] { cursor: default; border-color: var(--mr-ok); background: var(--mr-ok-soft); }
+.mr-check[data-state="verified"] .mr-box { border-color: var(--mr-ok); background: var(--mr-ok); animation: mr-pop .4s ease-out; }
+.mr-check[data-state="verified"] .mr-tick { opacity: 1; }
+.mr-check[data-state="verified"] .mr-tick path { animation: mr-draw .35s .12s ease-out forwards; }
+.mr-check[data-state="verified"] .mr-state { color: var(--mr-ok); animation: mr-fade .3s ease-out; }
+
+.mr-check[data-state="error"] { border-color: var(--mr-error); animation: mr-shake .4s; }
+.mr-check[data-state="error"] .mr-box { border-color: var(--mr-error); }
+.mr-check[data-state="error"] .mr-state { color: var(--mr-error); white-space: normal; }
+
+/* --- send button and messages --- */
+[data-mail-relay] button[type="submit"].is-sending { pointer-events: none; opacity: .85; }
+[data-mail-relay] button[type="submit"]:disabled:not(.is-sending) {
+  opacity: .45; cursor: not-allowed; filter: grayscale(.6); transform: none; box-shadow: none;
+}
+.mr-hint { margin: .6rem 0 0; font-size: .88rem; color: var(--mr-muted); }
+[data-mail-relay] button[type="submit"].is-sending svg { display: none; }
+[data-mail-relay] button[type="submit"].is-sending::before {
+  content: ""; width: 1em; height: 1em; border-radius: 50%; flex: none;
+  border: 2px solid currentColor; border-right-color: transparent; animation: mr-spin .7s linear infinite;
+}
+.mr-status { margin: .8rem 0 0; min-height: 1.4em; font-size: .95rem; }
+.mr-status.is-error { color: var(--mr-error); font-weight: 600; }
+
+/* --- acknowledgement after sending --- */
+.mr-done { text-align: center; padding: 1.4rem .5rem .6rem; }
+.mr-done:focus { outline: none; }
+.mr-done-icon { width: 72px; height: 72px; margin: 0 auto 1rem; display: block; }
+.mr-done-icon circle { fill: var(--mr-ok); transform-origin: center; }
+.mr-done-icon path { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round;
+                     stroke-dasharray: 40; stroke-dashoffset: 40; }
+.mr-done.is-shown .mr-done-icon circle { animation: mr-pop .5s ease-out; }
+.mr-done.is-shown .mr-done-icon path { animation: mr-draw .45s .25s ease-out forwards; }
+.mr-done.is-shown > :not(.mr-done-icon) { animation: mr-rise .5s .15s ease-out both; }
+.mr-done h2 { margin: 0 0 .4rem; }
+.mr-done p { margin: 0 auto 1.2rem; max-width: 40ch; }
+
+@keyframes mr-spin { to { transform: rotate(360deg); } }
+@keyframes mr-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes mr-draw { to { stroke-dashoffset: 0; } }
+@keyframes mr-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mr-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes mr-shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mr-check, .mr-check *, .mr-done, .mr-done * { animation-duration: .01ms !important; animation-delay: 0s !important; }
+  .mr-tick path, .mr-done-icon path { stroke-dashoffset: 0; }
+  .mr-check[data-state="verifying"] .mr-spinner { animation: mr-spin 1.5s linear infinite !important; }
+}

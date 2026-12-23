@@ -1,0 +1,9 @@
+r2
+Copyright 2026 Erwan Rouzel
+
+This product includes material from other projects:
+
+- agent/seccomp-chrome.json is derived from the default seccomp profile of Docker (github.com/moby/profiles),
+  Apache License 2.0, with four system calls allowed.
+- agent/skills/serpapi is adapted from SerpApi's plugin for Claude Code (github.com/serpapi/serpapi-claude-plugin),
+  MIT License: see agent/skills/serpapi/LICENSE.

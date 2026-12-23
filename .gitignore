@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.ruff_cache/
+# Copied from the examples, with addresses of one's own.
+config/r2.yaml
+bricks/mail-relay/config.toml

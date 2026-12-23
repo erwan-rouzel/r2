@@ -1,0 +1,5 @@
+# Lint settings (CI runs `ruff check`).
+line-length = 120
+
+[lint]
+select = ["E", "F", "W"]

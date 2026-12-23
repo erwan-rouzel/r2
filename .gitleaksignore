@@ -1,0 +1,3 @@
+# False alarms of gitleaks, read one by one: a made-up key of the tests, the name of a notice (key='token').
+tests/test_gateway.py:generic-api-key:21
+agent/r2agent.py:generic-api-key:2470

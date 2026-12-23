@@ -1,0 +1,5 @@
+{
+  "name": "r2-research",
+  "version": "1.0.0",
+  "description": "Skills of the web APIs that r2's gateway can call for a research container, keys held by the gateway"
+}

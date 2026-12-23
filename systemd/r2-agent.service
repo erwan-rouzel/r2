@@ -1,0 +1,7 @@
+[Unit]
+Description=r2: mail fetch and processing of the requests
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/r2/agent/r2agent.py
+TimeoutStartSec=3h

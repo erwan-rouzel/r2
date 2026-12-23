@@ -1,0 +1,8 @@
+[Unit]
+Description=r2-promote: publication of the changes approved by mail
+
+[Service]
+Type=oneshot
+Environment=DOCKER_HOST=unix://%t/docker.sock
+ExecStart=/usr/bin/python3 -I /opt/r2/promote/r2promote.py
+TimeoutStartSec=3h

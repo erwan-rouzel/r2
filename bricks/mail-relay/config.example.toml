@@ -1,0 +1,44 @@
+# mail-relay configuration. Copy to config.toml and adapt; install.sh puts it in /etc/mail-relay/config.toml
+# (then the service restarts). The site is chosen by the web server (RequestHeader set X-Mail-Relay-Site <id>),
+# recipients only here: a visitor can never choose where a message goes.
+
+[server]
+port = 8025
+maxnumber = 50000            # proof of work: about 0.5 s in a phone browser
+challenge_ttl = 3600         # seconds a challenge stays valid
+min_delay = 3                # seconds between the challenge and the sending, at least
+per_ip_hour = 5              # messages per visitor address and per hour
+challenges_per_ip_hour = 30
+
+[sites.garden-club]
+origin = "https://www.garden-club.example"
+sender = "forms@garden-club.example"
+sender_name = "Garden Club website"
+smtp_host = "smtp.example.org"
+smtp_port = 465
+subject_prefix = "[garden-club.example]"
+max_per_day = 50
+default_to = "contact@garden-club.example"
+default_request = "other"
+[sites.garden-club.requests]
+event = { label = "Event" }
+course = { label = "Course" }
+donation = { label = "Donation", to = "treasurer@garden-club.example" }
+organize = { label = "Organise an event" }
+other = { label = "Other" }
+
+# Local test entry: never set by the web server, reachable only from the server itself (curl with the header).
+# Same sender as the site above, every message goes to the admin.
+[sites.test]
+origin = "https://www.garden-club.example"
+sender = "forms@garden-club.example"
+sender_name = "mail-relay test"
+smtp_host = "smtp.example.org"
+smtp_port = 465
+password_from = "garden-club"
+subject_prefix = "[mail-relay test]"
+max_per_day = 20
+default_to = "admin@example.org"
+default_request = "other"
+[sites.test.requests]
+other = { label = "Test" }

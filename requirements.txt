@@ -1,0 +1,4 @@
+# What the agent and r2-promote need on the host, besides Python 3.12+, git and Docker.
+dkimpy>=1.1
+PyYAML>=6.0
+markdown-it-py>=3.0
