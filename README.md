@@ -1,11 +1,21 @@
 # r2 — change a website by writing a mail
 
+[![Tests](https://github.com/erwan-rouzel/r2/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/erwan-rouzel/r2/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/erwan-rouzel/r2?color=informational)](https://github.com/erwan-rouzel/r2/releases)
+[![Python: 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](#tests)
+[![Agent: Claude Code](https://img.shields.io/badge/agent-Claude%20Code-D97757)](#how-it-works)
+[![Sandbox: gVisor](https://img.shields.io/badge/sandbox-gVisor-darkgreen)](#security-by-design)
+[![Decisions: ADR](https://img.shields.io/badge/decisions-ADR-555)](docs/adr/README.md)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)
+
 > The more constraints one imposes, the more one frees one's self of the chains that shackle the spirit.
 > — Igor Stravinsky, *Poetics of Music*
 
 r2 is an AI assistant you write to, as you would to a webmaster. It prepares the change with Claude Code, sends
-you a preview, and publishes only after you answer "ok". It has no administration interface and listens on no
-port: everything goes through its mailbox.
+you a preview, and publishes only after you answer "ok".
+
+**It has no administration interface and listens on no port: everything goes through its mailbox.** There is no login
+page to attack and no API to scan ([what this brings, and what it does not](#no-door-open-to-the-internet)).
 
 It is also a worked example of **security by design for an AI agent**. A language model with a shell reads mails
 from the outside world, so nothing in r2 relies on the model refusing a request. A small frame of code decides
@@ -64,12 +74,62 @@ inside r2's directories.
 
 ## Security by design
 
+### The principles it follows
+
+No one knows yet how to make a model reliably refuse an instruction hidden in what it reads. r2 therefore starts from
+what a session *can* do, not from what it is asked to do. Two published rules serve as its reference:
+
+- **The [lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)** (Simon Willison): an agent that
+  combines untrusted content, private data and a way to communicate outside can be led to leak that data.
+- **The [Agents Rule of Two](https://ai.meta.com/blog/practical-ai-agent-security/)** (Meta) extends it to actions: of
+  untrusted input, sensitive access, and changing state or communicating outside, a session gets two at most, or a
+  person supervises it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/principles.dark.svg">
+  <img alt="Untrusted input, private data and a way out: each zone of r2 has two at most. A task that needs all three takes several steps: a session proposes, a person approves, code acts" src="docs/diagrams/principles.light.svg">
+</picture>
+
+Each zone lacks one of the three: `r2-offline` has no way out but the Claude API, `r2-online` no private data but the
+request itself. These rules are a starting point, not a proof of safety. r2 adds its own:
+
+| Principle | In r2 |
+|---|---|
+| An instruction is not a guard | What must hold is code; the prompts only describe a goal ([ADR-0002](docs/adr/0002-a-solid-frame-to-give-freedom.md)) |
+| Least privilege, held by the operating system | One Unix user per trust zone, and no credential in a session ([ADR-0010](docs/adr/0010-one-unix-user-per-trust-zone.md), [ADR-0004](docs/adr/0004-credential-relay.md)) |
+| A person approves an exact effect, not an intention | The "ok" is bound to what the mail showed ([ADR-0003](docs/adr/0003-consent-bound-to-a-commit.md), [ADR-0014](docs/adr/0014-one-way-to-approve-an-effect.md)) |
+| Assume the session is turned, and verify | Tests script a manipulated model; a probe tries the live zones after each deployment ([ADR-0017](docs/adr/0017-a-probe-of-the-live-zones.md)) |
+| Say what is not covered | The [residual risks](ARCHITECTURE.md#residual-risks) are written down |
+
+### No door open to the internet
+
+r2 is a client only: it opens the connections, to its mailbox (IMAP and SMTP over TLS), to the Claude API and to the web.
+Nothing on the internet can open one to r2.
+
+| What does not exist | What this removes |
+|---|---|
+| A listening port | Port scans find nothing of r2, and a flaw that needs to reach a network service has no service to reach |
+| An administration page, an API, a webhook | No password to guess, no session to steal, no forgotten endpoint, no web framework to keep patched |
+| Remote configuration | Rights and settings change on the server only, never by mail |
+
+What remains is one narrow entry, the mail. Anyone can send one, but without a valid DKIM signature and a sender on the
+allowlist, the model never reads it.
+
+This reduces the attack surface; it does not make it zero. The code that reads mails handles hostile input, and it, its
+libraries, Docker and the kernel still need their security updates. The mail accounts, of r2 and of the people it
+obeys, become what must be protected first, with two-step verification. And the web server that shows the sites is
+exposed like any other, but it is not part of r2 and gives no access to it.
+
+### The barrier against each risk
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/security.dark.svg">
   <img alt="Risks and the barrier against each" src="docs/diagrams/security.light.svg">
 </picture>
 
-A few of the properties the code enforces whatever the model decides:
+### What the code enforces
+
+A few of the properties that hold whatever the model decides:
 
 - **Authenticated senders only.** A valid DKIM signature aligned on the sender's domain, which covers what r2
   reads of the mail, and an allowlist. Anything else is logged and never answered.
@@ -148,8 +208,7 @@ against the live API yet. Check Anthropic's terms for your use.
 
 Two powers are built, website editing and web research, behind an assistant that knows what it is, what it can do and for
 whom. The direction is one assistant in front of several
-powers, each in its own confinement, under one rule: no power combines untrusted input, private data or secrets,
-and an open network. What is planned, not built yet, is at the end of [ARCHITECTURE.md](ARCHITECTURE.md#evolution).
+powers, each in its own confinement, under [the same principles](#the-principles-it-follows). What is planned, not built yet, is at the end of [ARCHITECTURE.md](ARCHITECTURE.md#evolution).
 
 ## License
 
